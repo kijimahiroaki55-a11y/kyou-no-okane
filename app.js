@@ -47,10 +47,15 @@ function pad() {
 }
 function datePick() {
   const t = L.today(), q = [['1{週間後|しゅうかんご}', L.addDays(t, 7)], ['2{週間後|しゅうかんご}', L.addDays(t, 14)], ['1か{月後|げつご}', L.addMonth(t)]];
-  return `<label>${j('{日|ひ}にちを えらぶ')}<input type="date" data-c="date" min="${L.addDays(t, 1)}" value="${esc(V.date || '')}"></label>
-  <p class="sub">${j('わからない ときは、だいたいで いいよ。')}</p>
-  <div class="chips">${q.map(([l, d]) => btn('date', l, '', d, pressed(V.date === d))).join('')}</div>`;
+  const chips = `<p class="sub">${j('わからない ときは、だいたいで いいよ。')}</p><div class="chips">${q.map(([l, d]) => btn('date', l, '', d, pressed(V.date === d))).join('')}</div>`;
+  if (V.date && !V.cal) return `<div class="card"><div class="row"><b>${dayName(V.date)}</b>${btn('cal', 'かえる', 'small', V.date.slice(0, 7))}</div></div>${chips}`;
+  const ym = V.cal || t.slice(0, 7), first = L.parse(ym + '-01');
+  const n = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
+  const move = k => { const d = new Date(first.getFullYear(), first.getMonth() + k, 1, 12); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; };
+  return `<div class="card"><div class="top">${btn('cal', '←', 'small', move(-1), `aria-label="まえの月" ${ym <= t.slice(0, 7) ? 'disabled' : ''}`)}<b aria-live="polite">${first.getFullYear()}年 ${first.getMonth() + 1}月</b>${btn('cal', '→', 'small', move(1), 'aria-label="つぎの月"')}</div>
+    <div class="days">${[...'日月火水木金土'].map(w => `<span class="sub">${w}</span>`).join('')}${'<span></span>'.repeat(first.getDay())}${Array.from({ length: n }, (_, i) => { const d = `${ym}-${String(i + 1).padStart(2, '0')}`; return btn('date', String(i + 1), '', d, `${pressed(V.date === d)} ${d <= t ? 'disabled' : ''}`); }).join('')}</div></div>${chips}`;
 }
+const dayName = s => `${md(s)}（${'日月火水木金土'[L.parse(s).getDay()]}）`;
 const CATS = ['ごはん', 'ひようひん', 'のりもの', 'たのしみ', 'そのほか'];
 const PRESET = ['家賃', 'スマホ', '電気', 'ガス', '水道'];
 const PFURI = { 家賃: '{家賃|やちん}', 電気: '{電気|でんき}', 水道: '{水道|すいどう}' };
@@ -81,21 +86,22 @@ function shareText() {
 function receiptBox() {
   if (V.busy) return `<div class="card" role="status"><p>${j('{写真|しゃしん}を {読|よ}んで います。すこし まってね。')}</p>${btn('photocancel', 'やめる', 'small')}</div>`;
   const chips = V.cands?.length ? `<div class="chips">${V.cands.map(n => btn('cand', yen(n), '', n, pressed(+V.amount === n))).join('')}</div>` : '';
-  const msg = V.photo && { pick: '{合計|ごうけい}は いくら？ ここに なければ、すうじで {入|い}れてね。', none: 'うまく {読|よ}めなかったよ。{下|した}の すうじで {入|い}れてね。' }[V.photo];
-  return `${msg ? `<div class="card note" role="status"><p>${j(msg)}</p>${chips}</div>` : ''}<label class="btn file">${j(msg ? 'もういちど レシートを とる' : 'レシートを カメラで とる')}<input type="file" accept="image/*" capture="environment" data-c="photo"></label><label class="btn link file">${j('ある {写真|しゃしん}から えらぶ')}<input type="file" accept="image/*" data-c="photo"></label>`;
+  const msg = V.photo && { pick: '{合計|ごうけい}は いくら？ ここに なければ、すうじで {入|い}れてね。', none: 'うまく {読|よ}めなかったよ。{下|した}の すうじで {入|い}れてね。', error: '{読|よ}みとりが うごかなかったよ。ネットに つながっているか みてね。{下|した}の すうじでも {入|い}れられるよ。' }[V.photo];
+  return `${msg ? `<div class="card note" role="status"><p>${j(msg)}</p>${chips}<details class="sub"><summary>${j('うまく いかない とき（しらべる {人|ひと}{用|よう}）')}</summary><pre>${esc(V.raw || 'なし')}</pre></details></div>` : ''}<label class="btn file">${j(msg ? 'もういちど レシートを とる' : 'レシートを カメラで とる')}<input type="file" accept="image/*" capture="environment" data-c="photo"></label><label class="btn link file">${j('ある {写真|しゃしん}から えらぶ')}<input type="file" accept="image/*" data-c="photo"></label>`;
 }
 async function readPhoto(file) {
   if (location.protocol === 'file:') return toast('「はじめる.command」から ひらくと、写真が つかえます', false);
   const view = V;
   const token = view.token = {};
   Object.assign(view, { busy: true, photo: '', cands: [] }); render();
-  let r = { total: null, others: [] };
-  try { r = await Receipt.read(file); } catch (e) { console.warn('receipt', e); }
+  let r = { total: null, others: [] }, failed = '';
+  try { r = await Receipt.read(file); } catch (e) { failed = String(e?.message || e); }
   // 読んでいる間に画面を移ったり、やめたりしたら何もしない
   if (V !== view || view.token !== token) return;
   view.busy = false; view.cands = r.others;
   if (r.total) { view.amount = String(r.total); view.prefill = true; view.cands = [r.total, ...r.others]; }
-  view.photo = r.total ? 'ok' : r.others.length ? 'pick' : 'none';
+  view.photo = failed ? 'error' : r.total ? 'ok' : r.others.length ? 'pick' : 'none';
+  view.raw = failed || r.text;
   render(true);
 }
 
@@ -205,7 +211,8 @@ const ACT = {
     a = k === 'x' ? a.slice(0, -1) : (a + k).slice(0, 7).replace(/^0+(?=\d)/, '');
     V.amount = a; render();
   },
-  date: v => { V.date = v; render(); },
+  date: v => { V.date = v; V.cal = ''; render(); },
+  cal: v => { V.cal = v; render(); },
   cand: v => { V.amount = v; V.prefill = true; render(); },
   photofix: () => { V.photo = 'pick'; V.cands = V.cands.filter(n => n !== +V.amount); V.amount = ''; V.prefill = false; render(true); },
   photocancel: () => { V.token = null; V.busy = false; render(); },
@@ -266,9 +273,7 @@ const ACT = {
 };
 document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b && !b.disabled) ACT[b.dataset.a](b.dataset.v); });
 document.addEventListener('change', e => {
-  if (e.target.dataset.c === 'photo') { if (e.target.files[0]) readPhoto(e.target.files[0]); return; }
-  if (e.target.dataset.c !== 'date') return;
-  V.date = e.target.value > L.today() ? e.target.value : ''; render();
+  if (e.target.dataset.c === 'photo' && e.target.files[0]) readPhoto(e.target.files[0]);
 });
 // 日付が変わったまま開きっぱなしのとき、今日の金額を出し直す
 let shown = L.today();

@@ -56,3 +56,6 @@ pre{white-space:pre-wrap;font:inherit;margin:0}
 .file{position:relative;margin-bottom:12px}
 .file input{position:absolute;inset:0;opacity:0;min-height:0;height:100%;margin:0;cursor:pointer}
 .file:focus-within{outline:3px solid var(--focus);outline-offset:2px}
+.days span{text-align:center}
+.days button:disabled{border-color:transparent;background:none}
+summary{min-height:44px;padding-top:10px}
