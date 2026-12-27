@@ -28,3 +28,10 @@ test('月末の日付', () => {
   eq(L.addMonth('2026-02-28', 31), '2026-03-31');
   eq(L.nextDue('2026-12-28', 27), '2027-01-27');
 });
+test('役所さがしのリンク', () => {
+  const o = c => L.office({ pref: '東京都', city: c });
+  eq(new URL(o('国分寺市').web).searchParams.get('q'), '東京都 国分寺市 生活困窮 自立相談支援 窓口 (site:lg.jp OR site:tokyo.jp)');
+  eq(new URL(o('北区').map).searchParams.get('query'), '東京都 北区役所');
+  eq(new URL(o('瑞穂町').map).searchParams.get('query'), '東京都 瑞穂町役場');
+  eq(new URL(o('a&b=c"').map).searchParams.get('query'), '東京都 a&b=c" 役所');
+});

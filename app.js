@@ -4,7 +4,7 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;'
 const j = s => s.replace(/\{([^|{}]+)\|([^}]+)\}/g, '<ruby>$1<rt>$2</rt></ruby>');
 const yen = n => Number(n).toLocaleString('ja-JP') + '円';
 const md = s => { const d = L.parse(s); return `${d.getMonth() + 1}月${d.getDate()}日`; };
-const blank = () => ({ v: 1, ready: false, balance: 0, payday: '', bills: [], log: [], furi: true, big: false, helper: { name: '', tel: '' }, checked: L.today() });
+const blank = () => ({ v: 1, ready: false, balance: 0, payday: '', bills: [], log: [], furi: true, big: false, helper: { name: '', tel: '' }, area: { pref: '', city: '' }, checked: L.today() });
 
 let S = load(), undoState = null, toastTimer;
 let V = { name: S.ready ? 'home' : 'welcome' };
@@ -77,6 +77,15 @@ const telBtn = k => `<a class="btn" href="tel:${encodeURIComponent(TEL[k][0])}">
 function helperBtn() {
   const tel = S.helper.tel.replace(/[^\d+#]/g, '');
   return tel ? `<a class="btn main" href="tel:${encodeURIComponent(tel)}">${esc(S.helper.name || 'そうだんする人')}に ${j('{電話|でんわ}')}</a>` : '';
+}
+const PREFS = L.PREFS;
+const ext = (url, label) => `<a class="btn" href="${esc(url)}" target="_blank" rel="noopener noreferrer">${label}</a>`;
+function officeBox(from) {
+  const title = `<h2>${j('{役所|やくしょ}を さがす')}</h2>`;
+  if (!S.area.city) return `${title}${btn('go', '{近|ちか}くの {役所|やくしょ}を さがす', 'main', 'area:' + from)}`;
+  const o = L.office(S.area);
+  return `${title}<div class="stack">${ext(o.web, `<b>${esc(S.area.city)}の ${j('{相談|そうだん}ページを さがす')}</b>`)}${ext(o.map, j('{役所|やくしょ}の {地図|ちず}と {電話|でんわ}を {見|み}る'))}${btn('go', '{住|す}んでいる {所|ところ}を かえる', 'link', 'area:' + from)}</div>
+    <p class="sub">${j('Googleが ひらきます。「スポンサー」と {書|か}いて ある ものは {広告|こうこく}なので、{押|お}さないでね。')}</p>`;
 }
 function shareText() {
   const r = L.summary(S);
@@ -166,9 +175,12 @@ const VIEWS = {
   topic() {
     const h = HELP[V.id];
     return `<div class="top">${back('help')}${'speechSynthesis' in window ? btn('speak', '{声|こえ}で {聞|き}く', 'small', V.id) : ''}</div><h1>${j(h[0])}</h1><div class="card"><ol>${h[1].map(x => `<li>${j(x)}</li>`).join('')}</ol></div>
-      ${h[3] ? `<p class="card note">${j(h[3])}</p>` : ''}<h2>${j('{電話|でんわ}する')}</h2><div class="stack">${helperBtn()}${h[2].map(telBtn).join('')}</div>${h[2].includes('yori') ? `<p class="sub" style="margin-top:10px">${j('{岩手|いわて}・{宮城|みやぎ}・{福島|ふくしま}の {人|ひと}は 0120-279-226')}</p>` : ''}${tab('help')}`;
+      ${h[3] ? `<p class="card note">${j(h[3])}</p>` : ''}${['short', 'late'].includes(V.id) ? officeBox(V.id) : ''}<h2>${j('{電話|でんわ}する')}</h2><div class="stack">${helperBtn()}${h[2].map(telBtn).join('')}</div>${h[2].includes('yori') ? `<p class="sub" style="margin-top:10px">${j('{岩手|いわて}・{宮城|みやぎ}・{福島|ふくしま}の {人|ひと}は 0120-279-226')}</p>` : ''}${tab('help')}`;
   },
   share: () => `${back('help')}<h1>${j('この {文|ぶん}を {見|み}せる')}</h1><p class="sub">${j('{自分|じぶん}で {押|お}すまで、だれにも {送|おく}られません。')}</p><div class="card"><pre>${esc(shareText())}</pre></div>${btn('share', navigator.share ? '{送|おく}る {人|ひと}を えらぶ' : '{文|ぶん}を コピーする', 'main')}`,
+  area: () => `${btn('topic', '← もどる', 'small', V.id)}<h1>${j('どこに {住|す}んでる？')}</h1><p class="sub">${j('この スマホに のこします。{役所|やくしょ}を さがす ボタンを {押|お}すと、{県|けん}と {市|し}の {名前|なまえ}だけが Googleに {送|おく}られます。')}</p>
+    <label>${j('{都道府県|とどうふけん}')}<select data-i="pref"><option value="">えらぶ</option>${PREFS.map(p => `<option ${p === S.area.pref ? 'selected' : ''}>${p}</option>`).join('')}</select></label>
+    <label>${j('{市|し}・{区|く}・{町|まち}・{村|むら}')}<input data-i="city" maxlength="20" placeholder="れい：国分寺市" value="${esc(S.area.city)}"></label>${btn('areaok', 'できた', 'main')}`,
   helper: () => `${back('help')}<h1>${j('こまった とき、だれに {話|はな}す？')}</h1><p class="sub">${j('{施設|しせつ}の {職員|しょくいん}さん、{里親|さとおや}さん、{支援|しえん}の {人|ひと}など')}</p><label>なまえ<input data-i="hname" maxlength="20" value="${esc(S.helper.name)}"></label><label>${j('{電話|でんわ}{番号|ばんごう}')}<input data-i="htel" type="tel" maxlength="20" value="${esc(S.helper.tel)}"></label>${btn('helperok', 'ほぞん', 'main')}`,
   settings: () => `${back()}<h1>せってい</h1><div class="stack">${btn('go', '{今|いま}の お{金|かね}を なおす', '', 'fix')}${btn('go', 'お{金|かね}が {入|はい}った', '', 'extra')}${btn('go', 'つぎに お{金|かね}が {入|はい}る {日|ひ}を かえる', '', 'wait')}</div>
     <h2>${j('{見|み}やすさ')}</h2><div class="stack">${btn('opt', 'ふりがなを つける', '', 'furi', pressed(S.furi))}${btn('opt', '{文字|もじ}を {大|おお}きく する', '', 'big', pressed(S.big))}</div>
@@ -198,7 +210,7 @@ const add = o => S.log.push({ id: Date.now().toString(36) + Math.random().toStri
 const val = k => $(`[data-i=${k}]`).value.trim();
 
 const ACT = {
-  go: v => go(v),
+  go: v => v.startsWith('area:') ? go('area', { id: v.slice(5) }) : go(v),
   topic: v => go('topic', { id: v }),
   undo() {
     if (!undoState) return;
@@ -254,6 +266,11 @@ const ACT = {
   payok() {
     const b = S.bills.find(x => x.id === V.id), a = +V.amount;
     change('おつかれさま。きろくしたよ', () => { S.balance -= a; b.due = L.addMonth(b.due, b.day); add({ type: 'bill', amount: a, cat: b.name }); }); go('home');
+  },
+  areaok() {
+    const pref = val('pref'), city = val('city').normalize('NFKC');
+    if (!pref || !city) return toast(pref ? '市や 区の なまえを いれてね' : '都道府県を えらんでね', false);
+    change('ほぞんしたよ', () => { S.area = { pref, city }; }); go('topic', { id: V.id });
   },
   helperok() { const name = val('hname'), tel = val('htel'); change('ほぞんしたよ', () => { S.helper = { name, tel }; }); go('help'); },
   opt(v) { change('', () => { S[v] = !S[v]; }); render(); },
