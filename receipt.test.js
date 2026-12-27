@@ -1,0 +1,11 @@
+const test = require('node:test'), { deepStrictEqual: eq } = require('node:assert');
+require('./receipt.js');
+const t = s => globalThis.Receipt.findTotal(s).total;
+test('小計ではなく合計', () => eq(t('小 計 ¥1,000\n合 計 ¥1,080\nお預り ¥2,000\nお釣り ¥920'), 1080));
+test('点数や内税にだまされない', () => eq(t('合計/3点 ¥1,234(内税¥91)'), 1234));
+test('全角・円表記', () => eq(t('合計 １，９８０円'), 1980));
+test('金額が次の行', () => eq(t('合計\n¥540\n現金 ¥1,000'), 540));
+test('合計が読めなければ預りとお釣りから', () => eq(t('台計 ¥8O\nお預り ¥1,000\nお釣 ¥460'), 540));
+test('食いちがうときは決めつけない', () => eq(globalThis.Receipt.findTotal('合計 ¥7540\nお預り ¥1,000\nお釣 ¥460'), { total: null, others: [7540, 540] }));
+test('対象の合計は使わない', () => eq(t('8%対象合計 ¥300\n合計 ¥850'), 850));
+test('金額なし', () => eq(globalThis.Receipt.findTotal('ありがとう\nTEL 03-1234-5678'), { total: null, others: [] }));
