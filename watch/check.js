@@ -9,7 +9,7 @@ const hash = s => createHash('sha256').update(s).digest('hex').slice(0, 12);
 
 // 制度の元ページのほかに見るページ。年度ごとにページが変わるものは、一覧ページも見る
 const EXTRA = [
-  { id: 'shinohara', url: 'https://ysmf.or.jp/info/scholarship/' },
+  { id: 'shinohara', url: 'https://ysmf.or.jp/program/welfare_support/' },
   { id: 'shugaku', url: 'https://www.mext.go.jp/a_menu/koutou/hutankeigen/index.htm' },
 ];
 
