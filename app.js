@@ -87,6 +87,30 @@ function officeBox(from) {
   return `${title}<div class="stack">${ext(o.web, `<b>${esc(S.area.city)}の ${j('{相談|そうだん}ページを さがす')}</b>`)}${ext(o.map, j('{役所|やくしょ}の {地図|ちず}と {電話|でんわ}を {見|み}る'))}${btn('go', '{住|す}んでいる {所|ところ}を かえる', 'link', 'area:' + from)}</div>
     <p class="sub">${j('Googleが ひらきます。「スポンサー」と {書|か}いて ある ものは {広告|こうこく}なので、{押|お}さないでね。')}</p>`;
 }
+// 支援の画面の部品。SA は質問の答え（保存しない。画面をもどっても のこす）
+const SH = Shien;
+let SA = {};
+const kindTag = k => `<span class="kind">${SH.KINDS[k][0]} ${j(SH.KINDS[k][1])}</span>`;
+const gsearch = q => 'https://www.google.com/search?q=' + encodeURIComponent(q);
+const adNote = `<p class="sub">${j('Googleが ひらきます。「スポンサー」と {書|か}いて ある ものは {広告|こうこく}なので、{押|お}さないでね。')}</p>`;
+function shienGroups(list) {
+  const groups = {};
+  for (const s of list) (groups[s.level === 'chiiki' ? 'chiiki' : s.kind] ||= []).push(s);
+  return Object.entries(groups).map(([g, items]) => `<h2>${g === 'chiiki' ? j('{住|す}んでいる {地域|ちいき}') : `${SH.KINDS[g][0]} ${j(SH.KINDS[g][1])}`}</h2>${g === 'chiiki' ? '' : `<p class="sub">${j(SH.KINDS[g][2])}</p>`}
+    <div class="stack">${items.map(s => btn('shiend', `<b>${s.name}</b><br><span class="sub">${SH.LEVELS[s.level]}</span>`, '', s.id)).join('')}</div>`).join('');
+}
+function shienLink(s) {
+  const from = 'area:s:' + s.id, setArea = label => btn('go', label, 'main', from);
+  if (s.link === 'office') return officeBox('s:' + s.id);
+  const search = (place, label) => `<div class="stack">${ext(gsearch(`${place} ${s.q}`), `<b>${esc(place)}の ${j('{案内|あんない}を さがす')}</b>`)}${btn('go', label, 'link', from)}</div>${adNote}`;
+  if (s.link === 'pref') {
+    const { pref } = S.area, tokyo = ext(s.src, `<b>${j('{東京都|とうきょうと}の {公式|こうしき}ページを {見|み}る')}</b>`);
+    if (pref === '東京都') return tokyo;
+    return `${tokyo}<h2>${j('{東京|とうきょう}いがいの {人|ひと}')}</h2><p>${j('{金額|きんがく}や {条件|じょうけん}が ちがう ことが あります。')}</p>${pref ? search(pref, '{住|す}んでいる {所|ところ}を かえる') : btn('go', '{住|す}んでいる {所|ところ}を {入|い}れる', '', from)}`;
+  }
+  if (s.link === 'local') return S.area.pref ? search(`${S.area.pref} ${S.area.city}`, '{住|す}んでいる {所|ところ}を かえる') : setArea('{住|す}んでいる {所|ところ}を {入|い}れる');
+  return ext(s.link, j('{公式|こうしき}ページを {見|み}る'));
+}
 function shareText() {
   const r = L.summary(S);
   return `【お金のようす】${md(L.today())}\nいまのお金：${yen(S.balance)}\nつぎにお金が入る日：${md(S.payday)}\nそれまでに払うお金：${yen(r.keep)}\n` + (r.short ? `${yen(r.short)} 足りなさそうです。相談したいです。` : `1日に使えるお金：だいたい${yen(r.budget)}`);
@@ -171,11 +195,42 @@ const VIEWS = {
     return `${back('bills')}<h1>${billName(b.name)}を ${j('{払|はら}った？')}</h1><p class="sub">${j('{金額|きんがく}が ちがう ときは、なおしてね。')}</p>${pad()}${btn('payok', '{払|はら}った', 'main', '', +V.amount ? '' : 'disabled')}`;
   },
   help: () => `<h1>なにに こまってる？</h1><div class="stack">${Object.entries(HELP).map(([k, h]) => btn('topic', h[0], '', k)).join('')}</div>
+    <h2>${j('お{金|かね}の {支援|しえん}')}</h2>${btn('go', 'つかえる お{金|かね}の {支援|しえん}を さがす', '', 'shien')}
     <h2>${j('{人|ひと}に {話|はな}したい')}</h2><div class="stack">${helperBtn()}${telBtn('yori')}${btn('go', 'お{金|かね}の ようすを {人|ひと}に {見|み}せる', '', 'share')}${btn('go', S.helper.tel ? '{相談|そうだん}する {人|ひと}を かえる' : '{相談|そうだん}する {人|ひと}を {入|い}れる', 'link', 'helper')}</div>${tab('help')}`,
   topic() {
     const h = HELP[V.id];
     return `<div class="top">${back('help')}${'speechSynthesis' in window ? btn('speak', '{声|こえ}で {聞|き}く', 'small', V.id) : ''}</div><h1>${j(h[0])}</h1><div class="card"><ol>${h[1].map(x => `<li>${j(x)}</li>`).join('')}</ol></div>
       ${h[3] ? `<p class="card note">${j(h[3])}</p>` : ''}${['short', 'late'].includes(V.id) ? officeBox(V.id) : ''}<h2>${j('{電話|でんわ}する')}</h2><div class="stack">${helperBtn()}${h[2].map(telBtn).join('')}</div>${h[2].includes('yori') ? `<p class="sub" style="margin-top:10px">${j('{岩手|いわて}・{宮城|みやぎ}・{福島|ふくしま}の {人|ひと}は 0120-279-226')}</p>` : ''}${tab('help')}`;
+  },
+  shien: () => `${back('help')}<h1>${j('つかえる お{金|かね}の {支援|しえん}')}</h1><p class="sub">${j('もらえる お{金|かね}や、かえさなくて よくなる お{金|かね}が あるかも。')}</p>
+    <div class="stack">${btn('shienq', 'しつもんに こたえて さがす', 'main', '0')}${btn('go', 'ぜんぶ {見|み}る', '', 'shienall')}</div>
+    <h2>${j('お{金|かね}の しるし')}</h2><div class="card">${Object.keys(SH.KINDS).map(k => `<div class="row"><div><b>${kindTag(k)}</b><span class="sub">${j(SH.KINDS[k][2])}</span></div></div>`).join('')}</div>${tab('help')}`,
+  shienq() {
+    const [key, title, opts] = SH.QUESTIONS[V.step];
+    return `${btn('shienback', '← もどる', 'small')}<p class="sub">${V.step + 1} / ${SH.QUESTIONS.length}</p><h1>${j(title)}</h1>
+      <div class="stack">${opts.map(([v, t]) => btn('shiena', t, '', v, pressed(SA[key] === v))).join('')}${btn('shiena', 'わからない・{答|こた}えたくない', 'link', '')}</div>`;
+  },
+  shienres() {
+    SA.from = 'shienres';
+    return `${back('shien')}<h1>${j('つかえる かもしれない {支援|しえん}')}</h1><p class="card note">${j('{本当|ほんとう}に つかえるかは、{窓口|まどぐち}で きまります。まずは {相談|そうだん}して みよう。')}</p>
+      ${shienGroups(SH.match(SA))}<div class="stack" style="margin-top:20px">${btn('go', 'ぜんぶ {見|み}る', '', 'shienall')}${btn('shienq', 'もういちど こたえる', 'link', '0')}</div>${tab('help')}`;
+  },
+  shienall() {
+    SA.from = 'shienall';
+    const lv = V.lv || '', list = SH.LIST.filter(s => !lv || s.level === lv);
+    return `${back('shien')}<h1>${j('{支援|しえん}の いちらん')}</h1>
+      <div class="chips">${[['', 'ぜんぶ'], ['kuni', '{国|くに}'], ['ken', '{県|けん}'], ['minkan', '{財団|ざいだん}'], ['chiiki', '{地域|ちいき}']].map(([v, t]) => btn('shienlv', t, '', v, pressed(lv === v))).join('')}</div>
+      ${shienGroups(SH.match({}, list))}${tab('help')}`;
+  },
+  shiend() {
+    const s = SH.LIST.find(x => x.id === V.id);
+    const when = s.always ? '{地域|ちいき}で ちがうので、{窓口|まどぐち}で {聞|き}いてね。' : s.checked ? `この じょうほうは ${s.checked.slice(0, 4)}{年|ねん}${md(s.checked)}に たしかめました。かわる ことが あります。` : 'この じょうほうは まだ くわしく たしかめて いません。かならず {窓口|まどぐち}で {聞|き}いてね。';
+    return `${back(SA.from || 'shienall')}<p style="margin-top:12px">${kindTag(s.kind)}</p><h1>${j(s.name)}</h1><p class="sub">${j(SH.LEVELS[s.level])}${s.care ? j('・{施設|しせつ}や {里親|さとおや}さんの ところで くらした {人|ひと}{向|む}け') : ''}</p>
+      <div class="card"><p>${j(s.what)}</p><p>${j(s.money)}</p>${s.free ? `<p><b>${j(s.free)}</b></p>` : ''}</div>
+      ${s.kind === 'loan' ? `<p class="card note">${j('かりた お{金|かね}は かえします。かりる {前|まえ}に、だれかに {相談|そうだん}してね。')}</p>` : ''}
+      <h2>${j('{相談|そうだん}する ところ')}</h2><p>${j(s.where)}</p>${shienLink(s)}
+      <h2>${j('{人|ひと}に {話|はな}したい')}</h2><div class="stack">${helperBtn()}${telBtn('yori')}</div>
+      <p class="sub" style="margin-top:16px">${j(when)}</p>${tab('help')}`;
   },
   share: () => `${back('help')}<h1>${j('この {文|ぶん}を {見|み}せる')}</h1><p class="sub">${j('{自分|じぶん}で {押|お}すまで、だれにも {送|おく}られません。')}</p><div class="card"><pre>${esc(shareText())}</pre></div>${btn('share', navigator.share ? '{送|おく}る {人|ひと}を えらぶ' : '{文|ぶん}を コピーする', 'main')}`,
   area: () => `${btn('topic', '← もどる', 'small', V.id)}<h1>${j('どこに {住|す}んでる？')}</h1><p class="sub">${j('この スマホに のこします。{役所|やくしょ}を さがす ボタンを {押|お}すと、{県|けん}と {市|し}の {名前|なまえ}だけが Googleに {送|おく}られます。')}</p>
@@ -211,7 +266,15 @@ const val = k => $(`[data-i=${k}]`).value.trim();
 
 const ACT = {
   go: v => v.startsWith('area:') ? go('area', { id: v.slice(5) }) : go(v),
-  topic: v => go('topic', { id: v }),
+  topic: v => v.startsWith('s:') ? go('shiend', { id: v.slice(2) }) : go('topic', { id: v }),
+  shienq: v => go('shienq', { step: +v }),
+  shiena(v) {
+    SA[SH.QUESTIONS[V.step][0]] = v;
+    if (V.step < SH.QUESTIONS.length - 1) { V.step++; render(true); } else go('shienres');
+  },
+  shienback: () => V.step > 0 ? (V.step--, render(true)) : go('shien'),
+  shienlv: v => { V.lv = v; render(); },
+  shiend: v => go('shiend', { id: v }),
   undo() {
     if (!undoState) return;
     S = JSON.parse(undoState); undoState = null; save(); toast('もどしたよ', false); go('home');
@@ -270,7 +333,7 @@ const ACT = {
   areaok() {
     const pref = val('pref'), city = val('city').normalize('NFKC');
     if (!pref || !city) return toast(pref ? '市や 区の なまえを いれてね' : '都道府県を えらんでね', false);
-    change('ほぞんしたよ', () => { S.area = { pref, city }; }); go('topic', { id: V.id });
+    change('ほぞんしたよ', () => { S.area = { pref, city }; }); ACT.topic(V.id);
   },
   helperok() { const name = val('hname'), tel = val('htel'); change('ほぞんしたよ', () => { S.helper = { name, tel }; }); go('help'); },
   opt(v) { change('', () => { S[v] = !S[v]; }); render(); },

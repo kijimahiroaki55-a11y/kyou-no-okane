@@ -1,6 +1,6 @@
 // ネットがあれば最新版、なければ保存した版を表示する
-const C = 'okane-v4';
-const FILES = ['./', 'index.html', 'style.css', 'logic.js', 'receipt.js', 'app.js', 'manifest.webmanifest', 'icon-180.png', 'icon-512.png'];
+const C = 'okane-v5';
+const FILES = ['./', 'index.html', 'style.css', 'logic.js', 'receipt.js', 'shien.js', 'app.js', 'manifest.webmanifest', 'icon-180.png', 'icon-512.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(C).then(c => c.addAll(FILES)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x.startsWith('okane-') && x !== C).map(x => caches.delete(x)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {

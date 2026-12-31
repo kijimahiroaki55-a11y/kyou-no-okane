@@ -59,3 +59,5 @@ pre{white-space:pre-wrap;font:inherit;margin:0}
 .days span{text-align:center}
 .days button:disabled{border-color:transparent;background:none}
 summary{min-height:44px;padding-top:10px}
+.kind{display:inline-block;font-weight:700;background:var(--soft);border-radius:999px;padding:2px 12px;margin-right:8px;font-size:.85rem}
+ruby{white-space:nowrap}
