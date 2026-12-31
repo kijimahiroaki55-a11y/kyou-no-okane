@@ -10,3 +10,9 @@
 - テスト: `node --test`
 
 レシート読み取りに [tesseract.js](https://github.com/naptha/tesseract.js) を使っています（ライセンスは `ocr/` にあります）。
+
+## 支援の情報の見直し
+
+`node watch/check.js` で、制度の元ページが前に確かめたときから変わったかを調べます。毎週月曜の朝に自動でも調べ、結果をスマホに知らせます。アプリの文章は自動では変わりません。
+
+変更があったら、元ページを読んで `shien.js` の文章と `checked` を直し、そのあと `node watch/check.js --save` で今の状態を新しい基準にします。
